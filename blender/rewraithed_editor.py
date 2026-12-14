@@ -71,15 +71,47 @@ def _game_dir():
     return bpy.path.abspath(p.game_dir) if p and p.game_dir else ""
 
 
+# The games' discs next to the exes, as the launcher's Game Version uses them:
+# the US release (rewraithed.exe), then the July 14 prototype
+# (rewraithed-jly14.exe; still also found in disc itself, where it was before)
+DISC_FOLDERS = (("retail", "rewraithed.exe"), ("proto", "rewraithed-jly14.exe"), ("", "rewraithed-jly14.exe"))
+
+
+def _image_in(folder):
+    """The disc image in a folder: KAIN2.img, or any .bin/.img/.iso."""
+    if not os.path.isdir(folder):
+        return ""
+    names = sorted(os.listdir(folder), key=lambda n: (not n.upper().startswith("KAIN2."), n.lower()))
+    for name in names:
+        if os.path.splitext(name)[1].lower() in (".img", ".bin", ".iso") and not name.lower().endswith(".img.bin"):
+            return os.path.join(folder, name)
+    return ""
+
+
+def _found_disc():
+    """(disc image, the exe that plays it) of the first game found next to the exes."""
+    for sub, exe in DISC_FOLDERS:
+        image = _image_in(os.path.join(_game_dir(), "disc", sub))
+        if image:
+            return image, exe
+    return "", "rewraithed.exe"
+
+
 def _disc_path():
     p = _prefs()
     if p and p.disc_path:
         return bpy.path.abspath(p.disc_path)
-    for name in ("KAIN2.img", "KAIN2.bin", "KAIN2.iso"):
-        c = os.path.join(_game_dir(), "disc", name)
-        if os.path.isfile(c):
-            return c
-    return ""
+    return _found_disc()[0]
+
+
+def _game_exe():
+    """The game the editor plays: the one of the disc it reads. A disc set in
+    the preferences is the US release's unless it is in disc/proto."""
+    p = _prefs()
+    if p and p.disc_path:
+        folder = os.path.basename(os.path.dirname(os.path.abspath(bpy.path.abspath(p.disc_path)))).lower()
+        return "rewraithed-jly14.exe" if folder == "proto" else "rewraithed.exe"
+    return _found_disc()[1]
 
 
 def _tools_dir():
@@ -91,7 +123,7 @@ def _tools_dir():
     return here if os.path.isfile(os.path.join(here, "levelpatch.py")) else ""
 
 
-MAIN = "MAIN"          # the port's own game: the disc in the game folder
+MAIN = "MAIN"          # the port's own game: the disc it plays (Retail, or the July 14 prototype)
 
 
 def _main_mods_dir():
@@ -149,7 +181,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 def _ver_label(v):
     """As the launcher writes them (earlier_date_text): "Jun 18, 1999"."""
     if v == MAIN:
-        return "Main (July 1999)"
+        return "Retail" if _game_exe() == "rewraithed.exe" else "July 14 game"
     m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", v)
     if m and 1 <= int(m.group(2)) <= 12:
         return "%s %d, %s" % (MONTHS[int(m.group(2)) - 1], int(m.group(3)), m.group(1))
@@ -182,10 +214,12 @@ def _unit_work(*parts):
 
 
 def _setup_problem():
-    if not _game_dir() or not os.path.isfile(os.path.join(_game_dir(), "rewraithed.exe")):
+    if not _game_dir() or not os.path.isdir(_game_dir()):
         return "Set the game folder (the one with rewraithed.exe) in the add-on's preferences"
     if not _disc_path() or not os.path.isfile(_disc_path()):
-        return "Set the disc image (KAIN2.img) in the add-on's preferences"
+        return "Set the disc image (the Retail .bin in <game folder>/disc/retail) in the add-on's preferences"
+    if not os.path.isfile(os.path.join(_game_dir(), _game_exe())):
+        return "The game folder has no %s (for the disc %s)" % (_game_exe(), os.path.basename(_disc_path()))
     if not _tools_dir() or not os.path.isfile(os.path.join(_tools_dir(), "levelpatch.py")):
         return "Set the editor's leveldump folder in the add-on's preferences"
     return None
@@ -197,7 +231,8 @@ class RewraithedPreferences(bpy.types.AddonPreferences):
     game_dir: StringProperty(name="Game folder", subtype="DIR_PATH",
                              description="The folder with rewraithed.exe (its mods folder is written)")
     disc_path: StringProperty(name="Disc image", subtype="FILE_PATH",
-                              description="KAIN2.img; empty: <game folder>/disc/KAIN2.img")
+                              description="The game's disc image; empty: the one in <game folder>/disc/retail "
+                                          "(or disc/proto, the July 14 prototype's)")
     tools_dir: StringProperty(name="Editor tools", subtype="DIR_PATH",
                               description="editor/leveldump in the rewraithed repository; "
                                           "empty: found next to this add-on")
@@ -556,7 +591,7 @@ _VERSION_ITEMS = []      # kept alive: Blender doesn't copy dynamic enum items
 
 
 def _version_items(self, context):
-    items = [(MAIN, _ver_label(MAIN), "The port's own game (the disc in the game folder)")]
+    items = [(MAIN, _ver_label(MAIN), "The port's own game (its disc in the game folder's disc folder)")]
     for d in _proto_versions():
         items.append((d, _ver_label(d), "The maps of the %s prototype, as the launcher extracted them "
                                        "(proto/%s/areas)" % (_ver_label(d), d)))
@@ -1257,7 +1292,7 @@ class REWR_OT_launch(_ToolOperator, bpy.types.Operator):
             return {"CANCELLED"}
         s = context.scene
         unit = s.rewr_open_unit or s.rewr_unit.strip().lower()
-        cmd = [os.path.join(_game_dir(), "rewraithed.exe"), "-area", unit, "-skipmenu", "-skiplogos"]
+        cmd = [os.path.join(_game_dir(), _game_exe()), "-area", unit, "-skipmenu", "-skiplogos"]
         if _ver() != MAIN:
             cmd += ["-earlierareas", _ver()]
         if s.rewr_play_material:

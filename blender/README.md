@@ -12,7 +12,9 @@ folder next to `rewraithed.exe`; the game disc is never changed.
    and pick `editor/blender/rewraithed_editor.py`. Tick the add-on to turn it on.
 3. Open the add-on's settings (the arrow next to its name) and fill in:
    * **Game folder**: the folder with `rewraithed.exe` (for example `build/Debug`).
-   * **Disc image**: `KAIN2.img`. Leave it empty if it is in `<game folder>/disc/`.
+   * **Disc image**: the game's disc image. Leave it empty if the Retail one is in
+     `<game folder>/disc/retail/` (or, without it, the July 14 prototype's in
+     `<game folder>/disc/proto/`): the editor plays the game of the disc it reads.
    * **Editor tools**: the `editor/leveldump` folder of the repository.
    It says **Ready** when everything is found.
 4. In the 3D view, press **N** and pick the **Rewraithed** tab.
@@ -21,8 +23,10 @@ folder next to `rewraithed.exe`; the game disc is never changed.
 
 ### 1. Open it
 
-**Game Version** picks whose units you edit: **Main (July 1999)**, the port's own game,
-or one of the prototypes the launcher extracted (*Extract Earlier Areas*), by date. The
+**Game Version** picks whose units you edit: **Retail**, the port's own game (**July 14
+game** when the disc is the July 14 prototype's), or one of the prototypes the launcher
+extracted (*Extract Earlier Areas*), by date, the July 14 prototype's (**Jul 14, 1999**)
+among them. The
 unit box then lists that version's units, and **Play this unit** starts the game with
 that prototype's maps. Edits of a prototype's units go in its own folder
 (`proto/<date>/mods`), so they never mix with the main game's.
