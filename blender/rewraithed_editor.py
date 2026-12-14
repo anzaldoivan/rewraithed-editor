@@ -73,7 +73,7 @@ def _game_dir():
 
 # The games' discs next to the exes, as the launcher's Game Version uses them:
 # the US release's in disc (rewraithed.exe), then the July 14 prototype's in
-# proto/1999-07-14, where Extract Earlier Areas unpacks it (rewraithed-jly14.exe)
+# proto/1999-07-14, where Load Earlier Areas unpacks it (rewraithed-jly14.exe)
 RETAIL_NAME = "Legacy of Kain - Soul Reaver (v1.1)"
 DISC_FOLDERS = (("disc",), "rewraithed.exe"), (("proto", "1999-07-14"), "rewraithed-jly14.exe")
 
@@ -1488,7 +1488,7 @@ def register():
     S.rewr_units = CollectionProperty(type=REWR_UnitItem)
     S.rewr_version = EnumProperty(name="Game Version", items=_version_items, update=_version_update,
                                   description="Which game's units to open: the port's own, or a prototype's "
-                                              "(extract them with the launcher's Extract Earlier Areas)")
+                                              "(extract them with the launcher's Load Earlier Areas)")
     S.rewr_library = CollectionProperty(type=REWR_LibraryItem)
     S.rewr_library_index = IntProperty(name="Object type")
     S.rewr_lib_kind = EnumProperty(

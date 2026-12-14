@@ -14,7 +14,7 @@ folder next to `rewraithed.exe`; the game disc is never changed.
    * **Game folder**: the folder with `rewraithed.exe` (for example `build/Debug`).
    * **Disc image**: the game's disc image. Leave it empty if the Retail one is in
      `<game folder>/disc/` (or, without it, the July 14 prototype's in
-     `<game folder>/proto/1999-07-14/`, where the launcher's *Extract Earlier Areas*
+     `<game folder>/proto/1999-07-14/`, where the launcher's *Load Earlier Areas*
      unpacks it): the editor plays the game of the disc it reads.
    * **Editor tools**: the `editor/leveldump` folder of the repository.
    It says **Ready** when everything is found.
@@ -26,7 +26,7 @@ folder next to `rewraithed.exe`; the game disc is never changed.
 
 **Game Version** picks whose units you edit: **Retail**, the port's own game (**July 14
 game** when the disc is the July 14 prototype's), or one of the prototypes the launcher
-extracted (*Extract Earlier Areas*), by date, the July 14 prototype's (**Jul 14, 1999**)
+extracted (*Load Earlier Areas*), by date, the July 14 prototype's (**Jul 14, 1999**)
 among them. The
 unit box then lists that version's units, and **Play this unit** starts the game with
 that prototype's maps. Edits of a prototype's units go in its own folder
