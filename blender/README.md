@@ -13,8 +13,9 @@ folder next to `rewraithed.exe`; the game disc is never changed.
 3. Open the add-on's settings (the arrow next to its name) and fill in:
    * **Game folder**: the folder with `rewraithed.exe` (for example `build/Debug`).
    * **Disc image**: the game's disc image. Leave it empty if the Retail one is in
-     `<game folder>/disc/retail/` (or, without it, the July 14 prototype's in
-     `<game folder>/disc/proto/`): the editor plays the game of the disc it reads.
+     `<game folder>/disc/` (or, without it, the July 14 prototype's in
+     `<game folder>/proto/1999-07-14/`, where the launcher's *Extract Earlier Areas*
+     unpacks it): the editor plays the game of the disc it reads.
    * **Editor tools**: the `editor/leveldump` folder of the repository.
    It says **Ready** when everything is found.
 4. In the 3D view, press **N** and pick the **Rewraithed** tab.

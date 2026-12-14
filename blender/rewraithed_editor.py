@@ -72,16 +72,17 @@ def _game_dir():
 
 
 # The games' discs next to the exes, as the launcher's Game Version uses them:
-# the US release (rewraithed.exe), then the July 14 prototype
-# (rewraithed-jly14.exe; still also found in disc itself, where it was before)
-DISC_FOLDERS = (("retail", "rewraithed.exe"), ("proto", "rewraithed-jly14.exe"), ("", "rewraithed-jly14.exe"))
+# the US release's in disc (rewraithed.exe), then the July 14 prototype's in
+# proto/1999-07-14, where Extract Earlier Areas unpacks it (rewraithed-jly14.exe)
+RETAIL_NAME = "Legacy of Kain - Soul Reaver (v1.1)"
+DISC_FOLDERS = (("disc",), "rewraithed.exe"), (("proto", "1999-07-14"), "rewraithed-jly14.exe")
 
 
 def _image_in(folder):
-    """The disc image in a folder: KAIN2.img, or any .bin/.img/.iso."""
+    """The disc image in a folder: the US release's by name, else any .bin/.img/.iso."""
     if not os.path.isdir(folder):
         return ""
-    names = sorted(os.listdir(folder), key=lambda n: (not n.upper().startswith("KAIN2."), n.lower()))
+    names = sorted(os.listdir(folder), key=lambda n: (not n.startswith(RETAIL_NAME), n.lower()))
     for name in names:
         if os.path.splitext(name)[1].lower() in (".img", ".bin", ".iso") and not name.lower().endswith(".img.bin"):
             return os.path.join(folder, name)
@@ -90,8 +91,8 @@ def _image_in(folder):
 
 def _found_disc():
     """(disc image, the exe that plays it) of the first game found next to the exes."""
-    for sub, exe in DISC_FOLDERS:
-        image = _image_in(os.path.join(_game_dir(), "disc", sub))
+    for parts, exe in DISC_FOLDERS:
+        image = _image_in(os.path.join(_game_dir(), *parts))
         if image:
             return image, exe
     return "", "rewraithed.exe"
@@ -106,11 +107,11 @@ def _disc_path():
 
 def _game_exe():
     """The game the editor plays: the one of the disc it reads. A disc set in
-    the preferences is the US release's unless it is in disc/proto."""
+    the preferences is the US release's unless it is in proto/1999-07-14."""
     p = _prefs()
     if p and p.disc_path:
         folder = os.path.basename(os.path.dirname(os.path.abspath(bpy.path.abspath(p.disc_path)))).lower()
-        return "rewraithed-jly14.exe" if folder == "proto" else "rewraithed.exe"
+        return "rewraithed-jly14.exe" if folder == "1999-07-14" else "rewraithed.exe"
     return _found_disc()[1]
 
 
@@ -217,7 +218,7 @@ def _setup_problem():
     if not _game_dir() or not os.path.isdir(_game_dir()):
         return "Set the game folder (the one with rewraithed.exe) in the add-on's preferences"
     if not _disc_path() or not os.path.isfile(_disc_path()):
-        return "Set the disc image (the Retail .bin in <game folder>/disc/retail) in the add-on's preferences"
+        return "Set the disc image (the Retail .bin in <game folder>/disc) in the add-on's preferences"
     if not os.path.isfile(os.path.join(_game_dir(), _game_exe())):
         return "The game folder has no %s (for the disc %s)" % (_game_exe(), os.path.basename(_disc_path()))
     if not _tools_dir() or not os.path.isfile(os.path.join(_tools_dir(), "levelpatch.py")):
@@ -231,8 +232,8 @@ class RewraithedPreferences(bpy.types.AddonPreferences):
     game_dir: StringProperty(name="Game folder", subtype="DIR_PATH",
                              description="The folder with rewraithed.exe (its mods folder is written)")
     disc_path: StringProperty(name="Disc image", subtype="FILE_PATH",
-                              description="The game's disc image; empty: the one in <game folder>/disc/retail "
-                                          "(or disc/proto, the July 14 prototype's)")
+                              description="The game's disc image; empty: the Retail one in <game folder>/disc "
+                                          "(or the July 14 prototype's in proto/1999-07-14)")
     tools_dir: StringProperty(name="Editor tools", subtype="DIR_PATH",
                               description="editor/leveldump in the rewraithed repository; "
                                           "empty: found next to this add-on")
