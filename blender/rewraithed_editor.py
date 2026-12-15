@@ -11,7 +11,7 @@ Blender's own Python, so nothing else needs installing.
 bl_info = {
     "name": "Rewraithed level editor",
     "author": "rewraithed",
-    "version": (0, 4, 0),
+    "version": (0, 5, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > Rewraithed",
     "description": "Edit Soul Reaver prototype levels for the rewraithed PC port",
@@ -125,6 +125,7 @@ def _tools_dir():
 
 
 MAIN = "MAIN"          # the port's own game: the disc it plays (Retail, or the July 14 prototype)
+LOST = "LOST"          # the Lost Levels, as the launcher's Load Lost Levels converted them (lost/)
 
 
 def _main_mods_dir():
@@ -133,6 +134,29 @@ def _main_mods_dir():
 
 def _proto_dir(*parts):
     return os.path.join(_game_dir(), "proto", *parts)
+
+
+def _lost_dir(*parts):
+    return os.path.join(_game_dir(), "lost", *parts)
+
+
+def _lost_ready():
+    """The launcher converted the Lost Levels (lost/index.txt)."""
+    return bool(_game_dir()) and os.path.isfile(_lost_dir("index.txt"))
+
+
+def _lost_units():
+    """The Lost Levels' units: lost/kain2/area/<area>/bin/<unit>.drm."""
+    units = []
+    root = _lost_dir("kain2", "area")
+    if not os.path.isdir(root):
+        return units
+    for area in os.listdir(root):
+        bin_dir = os.path.join(root, area, "bin")
+        if os.path.isdir(bin_dir):
+            units += [f[:-4].lower() for f in os.listdir(bin_dir)
+                      if f.lower().endswith(".drm") and re.fullmatch(r"[a-z]+[0-9]+", f[:-4].lower())]
+    return units
 
 
 def _proto_versions():
@@ -183,6 +207,8 @@ def _ver_label(v):
     """As the launcher writes them (earlier_date_text): "Jun 18, 1999"."""
     if v == MAIN:
         return "Retail" if _game_exe() == "rewraithed.exe" else "July 14 game"
+    if v == LOST:
+        return "Lost Levels"
     m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", v)
     if m and 1 <= int(m.group(2)) <= 12:
         return "%s %d, %s" % (MONTHS[int(m.group(2)) - 1], int(m.group(3)), m.group(1))
@@ -191,8 +217,11 @@ def _ver_label(v):
 
 def _mods_dir():
     """Where edits of this version's units go: the mods folder, or a prototype's
-    own (proto/<date>/mods, which the game reads before that prototype's maps)."""
+    own (proto/<date>/mods, which the game reads before that prototype's maps),
+    or the Lost Levels' (lost/mods, read before them)."""
     v = _ver()
+    if v == LOST:
+        return _lost_dir("mods")
     return _main_mods_dir() if v == MAIN else _proto_dir(v, "mods")
 
 
@@ -202,6 +231,8 @@ def _layers():
     v = _ver()
     if v == MAIN:
         return []
+    if v == LOST:
+        return ["--layer", _lost_dir(), "--layer", _main_mods_dir()]
     return ["--layer", _proto_dir(v, "areas"), "--layer", _main_mods_dir()]
 
 
@@ -211,6 +242,8 @@ def _work_dir(*parts):
 
 def _unit_work(*parts):
     v = _ver()
+    if v == LOST:
+        return _work_dir("lost", *parts)
     return _work_dir(*parts) if v == MAIN else _work_dir("proto-" + v, *parts)
 
 
@@ -578,13 +611,15 @@ def _fill_units(scene):
     v = scene.rewr_version
     if v == MAIN:
         names = _CATALOG["data"].get("units", [])
+    elif v == LOST:
+        names = _lost_units()
     else:
         names = [u for u, _ in _proto_units(v)]
     for u in sorted(set(names), key=_natural):
         units.add().name = u
     have = {u.name for u in units}
     if have and scene.rewr_unit not in have:
-        start = [u for u, ok in _proto_units(v) if ok] if v != MAIN else []
+        start = [u for u, ok in _proto_units(v) if ok] if v not in (MAIN, LOST) else []
         scene.rewr_unit = next((u for u in ("under1", "city9") if u in have), (start or sorted(have, key=_natural))[0])
 
 
@@ -596,6 +631,9 @@ def _version_items(self, context):
     for d in _proto_versions():
         items.append((d, _ver_label(d), "The maps of the %s prototype, as the launcher extracted them "
                                        "(proto/%s/areas)" % (_ver_label(d), d)))
+    if _lost_ready():
+        items.append((LOST, _ver_label(LOST), "The areas Soul Reaver 1 & 2 Remastered brings back, as the "
+                                              "launcher's Load Lost Levels converted them (lost)"))
     _VERSION_ITEMS[:] = items
     return _VERSION_ITEMS
 
@@ -1294,7 +1332,9 @@ class REWR_OT_launch(_ToolOperator, bpy.types.Operator):
         s = context.scene
         unit = s.rewr_open_unit or s.rewr_unit.strip().lower()
         cmd = [os.path.join(_game_dir(), _game_exe()), "-area", unit, "-skipmenu", "-skiplogos"]
-        if _ver() != MAIN:
+        if _ver() == LOST:
+            cmd += ["-earlierareas", "lost"]
+        elif _ver() != MAIN:
             cmd += ["-earlierareas", _ver()]
         if s.rewr_play_material:
             cmd.append("-material")
@@ -1487,8 +1527,9 @@ def register():
     S.rewr_open_unit = StringProperty(name="Open unit")
     S.rewr_units = CollectionProperty(type=REWR_UnitItem)
     S.rewr_version = EnumProperty(name="Game Version", items=_version_items, update=_version_update,
-                                  description="Which game's units to open: the port's own, or a prototype's "
-                                              "(extract them with the launcher's Load Earlier Areas)")
+                                  description="Which game's units to open: the port's own, a prototype's "
+                                              "(extract them with the launcher's Load Earlier Areas) or the "
+                                              "Lost Levels (the launcher's Load Lost Levels)")
     S.rewr_library = CollectionProperty(type=REWR_LibraryItem)
     S.rewr_library_index = IntProperty(name="Object type")
     S.rewr_lib_kind = EnumProperty(

@@ -27,10 +27,12 @@ folder next to `rewraithed.exe`; the game disc is never changed.
 **Game Version** picks whose units you edit: **Retail**, the port's own game (**July 14
 game** when the disc is the July 14 prototype's), or one of the prototypes the launcher
 extracted (*Load Earlier Areas*), by date, the July 14 prototype's (**Jul 14, 1999**)
-among them. The
+among them, or the **Lost Levels** the launcher converted from Soul Reaver 1 & 2
+Remastered (*Load Lost Levels*). The
 unit box then lists that version's units, and **Play this unit** starts the game with
-that prototype's maps. Edits of a prototype's units go in its own folder
-(`proto/<date>/mods`), so they never mix with the main game's.
+that prototype's maps (or the Lost Levels). Edits of a prototype's units go in its own
+folder (`proto/<date>/mods`), and edits of the Lost Levels in `lost/mods`, so they never
+mix with the main game's.
 
 Click the unit box to pick from every unit in the game (type part of a name, like
 `under`, to narrow the list), then press **Open**. This clears what the
@@ -138,7 +140,8 @@ Rules that keep the level loading:
 
 * Your edited units: `<game folder>/mods/kain2/area/<area>/bin/<unit>.drm` (and `.crm`
   for textures). Object files copied for new enemies go to `mods/kain2/object/`. A
-  prototype's edits: `<game folder>/proto/<date>/mods/`, laid out the same way.
+  prototype's edits: `<game folder>/proto/<date>/mods/`, and the Lost Levels':
+  `<game folder>/lost/mods/`, laid out the same way.
 * The editor's working files: `<game folder>/editor-work/` (safe to delete).
 * Back up the `mods` folder to keep a version of your work, and empty it to go back to
   the original game.
