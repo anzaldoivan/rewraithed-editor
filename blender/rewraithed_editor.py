@@ -1090,6 +1090,71 @@ class REWR_OT_open_unit(_ToolOperator, bpy.types.Operator):
         return {"FINISHED"} if ok else {"CANCELLED"}
 
 
+def _version_of_file(path):
+    """(version, unit) of a unit's .drm in the game folder, by where it is:
+    mods (MAIN), proto/<date>/mods or proto/<date>/areas, lost (LOST); else None."""
+    name = os.path.splitext(os.path.basename(path))[0].lower()
+    if not re.fullmatch(r"[a-z]+[0-9]+", name):
+        return None
+    try:
+        rel = os.path.relpath(os.path.abspath(path), os.path.abspath(_game_dir()))
+    except ValueError:            # another drive
+        return None
+    parts = [p.lower() for p in rel.split(os.sep)]
+    if parts[0] == "mods":
+        return MAIN, name
+    if parts[0] == "lost" and _lost_ready():
+        return LOST, name
+    if len(parts) > 3 and parts[0] == "proto" and parts[2] in ("mods", "areas") \
+            and parts[1] in _proto_versions():
+        return parts[1], name
+    return None
+
+
+class REWR_OT_open_file(_ToolOperator, bpy.types.Operator):
+    """Open a unit's .drm from the game folder: an edited one in a mods folder (mods,
+    proto/<date>/mods, lost/mods) or a prototype's map. Its game version comes from where it is"""
+    bl_idname = "rewraithed.open_file"
+    bl_label = "Open File"
+    bl_options = {"UNDO"}        # Ctrl+Z must not step back past unrecorded changes
+
+    filepath: StringProperty(subtype="FILE_PATH", options={"SKIP_SAVE"})
+    filter_glob: StringProperty(default="*.drm", options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        if not self._ready():
+            return {"CANCELLED"}
+        start = _mods_dir()
+        self.filepath = (start if os.path.isdir(start) else _game_dir()) + os.sep
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        if not self._ready():
+            return {"CANCELLED"}
+        found = _version_of_file(self.filepath)
+        if found is None:
+            self.report({"ERROR"}, "Pick a unit's .drm in the game folder: mods, proto/<date>/mods, "
+                                   "proto/<date>/areas or lost")
+            return {"CANCELLED"}
+        version, unit = found
+        s = context.scene
+        s.rewr_version = version          # refills the unit list
+        s.rewr_unit = unit
+        _log("Opening %s (%s)" % (self.filepath, _ver_label(version)), clear=True)
+        ok, msg = open_unit(context, unit, version)
+        if ok:
+            # the game (and so the editor) takes a mods folder's copy before a prototype's map
+            used = os.path.join(_mods_dir(), *_level_path(unit).split("\\"))
+            if os.path.isfile(used) and os.path.normcase(os.path.abspath(used)) != \
+                    os.path.normcase(os.path.abspath(self.filepath)):
+                self.report({"WARNING"}, "%s; it has an edited copy in %s, which is what opened "
+                                         "(Back to the original removes it)" % (msg, used))
+                return {"FINISHED"}
+        self.report({"INFO"} if ok else {"ERROR"}, msg)
+        return {"FINISHED"} if ok else {"CANCELLED"}
+
+
 class REWR_OT_add_object(_ToolOperator, bpy.types.Operator):
     """Put the object picked in the library at the 3D cursor (Shift+right click on the
     ground places the cursor), standing on the floor under it"""
@@ -1419,6 +1484,8 @@ class REWR_PT_panel(bpy.types.Panel):
 
         box = lay.box()
         box.label(text="1. Unit", icon="WORLD")
+        box.operator("rewraithed.open_file", text="Open File", icon="FILEBROWSER")
+        box.separator()
         split = box.split(factor=0.38)
         split.label(text="Game Version:")
         split.prop(s, "rewr_version", text="")
@@ -1509,7 +1576,7 @@ class REWR_UL_library(bpy.types.UIList):
 
 
 CLASSES = (RewraithedPreferences, REWR_UnitItem, REWR_LibraryItem, REWR_UL_library, REWR_OT_open_unit,
-           REWR_OT_pick_type, REWR_OT_add_object,
+           REWR_OT_open_file, REWR_OT_pick_type, REWR_OT_add_object,
            REWR_OT_drop_to_floor, REWR_OT_refresh_library, REWR_OT_install, REWR_OT_check_budget,
            REWR_OT_launch, REWR_OT_revert, REWR_OT_show_log, REWR_PT_panel)
 
