@@ -459,16 +459,23 @@ def _write(args, unit, out, crm=None):
             print("warning: new object types %s need their files in the mods folder; use --install"
                   % ", ".join(new_types))
         else:
-            install_object_files(args.disc, new_types, args.install)
+            install_object_files(args.disc, new_types, args.install, args.template_mods)
     # the object types of this unit and its neighbours must share video memory
     vrambudget.check_files(args.disc, args.install, [unit], {unit: out}, unit)
 
 
-def install_object_files(disc_path, new_types, mods_dir):
+def install_object_files(disc_path, new_types, mods_dir, template_mods=None):
     r"""Copy \kain2\object\<type>\<type>.* from the template unit's bigfile
     directory into the mods folder (the game looks object files up in the
-    current unit's directory, where a type copied from elsewhere is missing)."""
-    bf = disc.BigFile(disc_path)
+    current unit's directory, where a type copied from elsewhere is missing).
+    With `template_mods` the template units are the main game's (a prototype's
+    unit taking types from them): their files come from there and the disc,
+    as their intros did, not from the prototype's layers, whose files of the
+    same name are the prototype's own versions of the object."""
+    if template_mods:
+        bf = disc.BigFile(disc_path, mods=template_mods, layers=False)
+    else:
+        bf = disc.BigFile(disc_path)
     for typ, src_unit in new_types.items():
         found = 0
         for path in [r"\kain2\object\%s\%s.%s" % (typ, typ, e) for e in disc.HASH_EXTENSIONS] +                 [r"\kain2\sfx\object\%s\%s.%s" % (typ, typ, e) for e in disc.HASH_EXTENSIONS]:
