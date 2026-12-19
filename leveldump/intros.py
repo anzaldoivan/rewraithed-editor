@@ -23,9 +23,12 @@ Import (`apply_intros`), on the full intros OBJ:
   another unit brings a copy of its data block (copy_intro_data), with the
   commands that name things of the source unit adjusted.
 
-Nothing else in a level points into the intro list (checked on all units:
-only Level.introList and Terrain.introList, which are the same pointer, and
-the two copies of the count). Scripts refer to intros by UniqueID, so
+In the main game nothing else in a level points into the intro list (checked
+on all units: only Level.introList and Terrain.introList, which are the same
+pointer, and the two copies of the count). The prototypes' maps up to May
+have a tree whose leaves point at their intros; those pointers follow their
+intro to its new place (one to a deleted intro points at the first one: the
+game doesn't follow them). Scripts refer to intros by UniqueID, so
 existing UniqueIDs never change; deleting an intro a script uses can still
 break that script.
 """
@@ -234,9 +237,33 @@ def apply_intros(data, obj_path, scale=0.01, template_levels=()):
                 ptr_locs.append((o + k, ptrs[k]))
         blob += rec
     end = il + SIZEOF_INTRO * old_n
-    delta = d.replace(il, end, bytes(blob), [o for o, _ in ptr_locs])
+    # pointers from elsewhere into the list (the prototypes up to May: a tree
+    # whose leaves list their intros) follow their intro to its new place
+    new_index = {}
+    for i, (rec, _) in enumerate(records):
+        new_index.setdefault(struct.unpack_from("<i", rec, 0x14)[0], i)
+    old_uid = [it.UniqueID for it in t.intros]
+    inward = []           # (pointer's location, intro's old index, offset inside the record)
+    for r in d.reloc_order:
+        if il <= r < end or r in (0x7C, d.ptr(0x00) + 0x0C):     # the list's own two pointers
+            continue
+        v = d.ptr(r)
+        if il <= v < end:
+            inward.append((r, (v - il) // SIZEOF_INTRO, (v - il) % SIZEOF_INTRO))
+    delta = d.replace(il, end, bytes(blob), [o for o, _ in ptr_locs], allow_into=[r for r, _, _ in inward])
     for o, v in ptr_locs:
         d.pack("I", il + o, v + delta if v >= end else v)
+    gone = 0
+    for r, i, k in inward:
+        r = r + delta if r >= end else r
+        j = new_index.get(old_uid[i])
+        if j is None:          # its intro was deleted: the game never follows these; keep it valid
+            j, k = 0, 0
+            gone += 1
+        d.pack("I", r, il + j * SIZEOF_INTRO + k)
+    if gone:
+        report.append("%d pointer(s) of the prototype's intro tree pointed at deleted intros; "
+                      "they point at the first intro now" % gone)
     d.pack("i", 0x78, len(records))
     d.pack("i", d.ptr(0x00) + 0x08, len(records))
 
