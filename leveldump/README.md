@@ -510,6 +510,7 @@ the original, frame for frame, including Raziel being stopped by a pillar.
 | `vramspace.py` | which parts of a unit's video memory are used, and free spots |
 | `vrambudget.py` | object video memory: whether every object type near a unit gets its textures |
 | `objcatalog.py` | every object type the game places, with a unit to copy it from and its model |
+| `texcatalog.py` | every terrain texture of the game's units, cut out as pictures to paint with |
 | `transform.py` | turning a whole unit by 90, 180 or 270 degrees |
 | `portals.py` | moving, reshaping and adding portals |
 | `newunit.py` | a unit built from nothing: emptied container, generated room, doorway into an existing unit |

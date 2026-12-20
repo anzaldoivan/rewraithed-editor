@@ -21,6 +21,11 @@ then the BSP trees are compiled.
     python newunit.py --disc KAIN2.img rewr1 --connect city9 --wall-y 0 \\
         --door 10273 -646 10909 1267 --install <exe folder>/mods
 
+Without --connect the unit stands alone: a closed room (no doorway, no
+portal) with the container's own textures, colours and video memory (its
+.crm), where the container's terrain was. Nothing leads there; the editor's
+Play starts in it.
+
 The doorway is cut into a south-facing wall (constant y) of --connect, which
 gets a new portal to the new unit; the new unit uses the same coordinates, so
 the game lines the two up with no offset. Nothing else in --connect changes,
@@ -201,19 +206,87 @@ def build_room(r, floor_tex, wall_tex, tile=1000):
     # south wall, around the opening (a trapezoid: bottom and top edges of the doorway)
     bl, br = r["bottom"][0], r["bottom"][-1]
     tl, tr = r["top"][0], r["top"][-1]
-    add(quad((x0, y, zb), (bl, y, zb), (tl, y, zt), (x0, y, zt), (0, 1, 0), wt, wr))           # left of it
-    add(quad((br, y, zb), (x1, y, zb), (x1, y, zt), (tr, y, zt), (0, 1, 0), wt, wr))           # right of it
+    if zt > zb:                       # no doorway (a unit on its own): the wall above it is all of it
+        add(quad((x0, y, zb), (bl, y, zb), (tl, y, zt), (x0, y, zt), (0, 1, 0), wt, wr))       # left of it
+        add(quad((br, y, zb), (x1, y, zb), (x1, y, zt), (tr, y, zt), (0, 1, 0), wt, wr))       # right of it
     add(grid((x0, y, zt), (x1 - x0, 0, 0), (0, 0, z1 - zt), nx, max(1, (z1 - zt) // tile), (0, 1, 0), wt, wr))
     return tris, ents
+
+
+RAZIEL_FROM = "city9"      # a unit with a Raziel start to copy
+
+
+def standalone(args, bf, mods):
+    """The unit with no neighbour: a closed room in the emptied container, with
+    the container's textures (its entries and .crm agree on where they are)."""
+    data = bf.read_level(args.container)
+    cont = parse_level(data)
+    for dest in sorted({p.dest_unit for p in cont.terrain.portals}):
+        data, _ = units.disable(data, dest)
+    verts = cont.terrain.vertices
+    code = collections.Counter(v.code for v in verts).most_common(1)[0][0]
+    mat_col = tuple(sum(c) // len(verts) for c in zip(*[(v.r0, v.g0, v.b0) for v in verts]))
+    spec_col = tuple(sum(c) // len(cont.terrain.morph_colors) for c in zip(*[
+        ((c & 31) << 3, (c >> 2) & 0xF8, (c >> 7) & 0xF8) for c in cont.terrain.morph_colors]))
+    floor_tex = texture_from(cont, True)
+    wall_tex = texture_from(cont, False)
+    # where the container's terrain was (its lights and fog are set up there)
+    cx = (min(v.x for v in verts) + max(v.x for v in verts)) // 2
+    cy = (min(v.y for v in verts) + max(v.y for v in verts)) // 2
+    raz = [it for it in cont.terrain.intros if it.name.lower() == "raziel"]
+    zb = raz[0].position[2] if raz else (min(v.z for v in verts) + max(v.z for v in verts)) // 2
+    data = strip(data)
+    print("container: %s emptied (%d bytes)" % (args.container, len(data)))
+
+    y = cy - args.depth // 2
+    r = dict(y=y, y1=y + args.depth, x0=cx - args.width // 2, x1=cx + args.width // 2,
+             zb=zb, zt=zb, z1=zb + args.height, bottom=[cx, cx], top=[cx, cx])
+    tris, ents = build_room(r, floor_tex, wall_tex)
+    te = geometry.TopologyEdit(data).from_level()
+    geo_tree = [tr.index for tr in te.L.terrain.trees if tr.ID == 0][0]
+    te.add_faces(geo_tree, tris, 0, None, colour=mat_col, spectral_colour=spec_col, code=code, textures=ents)
+    out, info = te.build()
+    print("room: %d faces, %d vertices; trees %s" % (len(tris), len(te.new_verts),
+          [(s["tree"], s["faces"], s["leaves"]) for s in info["trees"]]))
+    out, notes = units.rename(out, args.container, args.name)
+    for n in notes:
+        print(n)
+
+    tmp = os.path.join(os.path.dirname(os.path.abspath(mods)), "_newunit_intros.obj")
+    with open(tmp, "w", newline="\n") as f:
+        f.write("\n".join(intromod.arrow_obj("intro_new_raziel", (cx, y + 1200, zb), 0, 0.01, 1)) + "\n")
+    # Raziel's start record: the container's, else a unit's that has one
+    out, lines, _ = intromod.apply_intros(out, tmp, 0.01, [cont, parse_level(bf.read_level(RAZIEL_FROM))])
+    os.remove(tmp)
+    for line in lines:
+        print(line)
+
+    import bspbuild
+    _, bad, misses = bspbuild.check(out, 300, args.name)
+    if bad or misses:
+        raise SystemExit("not written")
+    return out
+
+
+def write_units_txt(mods, name, container):
+    units_txt = os.path.join(mods, "units.txt")
+    lines = []
+    if os.path.exists(units_txt):
+        with open(units_txt) as f:
+            lines = [ln for ln in f if ln.split("=")[0].strip().lower() != name.lower()]
+    lines.append("%s = %s\n" % (name, container))
+    with open(units_txt, "w") as f:
+        f.writelines(lines)
+    print("wrote", units_txt)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--disc", required=True)
     ap.add_argument("name", help="the new unit: an area name and a number, e.g. rewr1")
-    ap.add_argument("--connect", required=True, help="the existing unit it opens onto, e.g. city9")
-    ap.add_argument("--wall-y", type=int, required=True, help="the y of the connected unit's wall (a south-facing wall)")
-    ap.add_argument("--door", nargs=4, type=int, required=True, metavar=("X0", "Z0", "X1", "Z1"),
+    ap.add_argument("--connect", help="the existing unit it opens onto, e.g. city9 (none: it stands alone)")
+    ap.add_argument("--wall-y", type=int, help="the y of the connected unit's wall (a south-facing wall)")
+    ap.add_argument("--door", nargs=4, type=int, metavar=("X0", "Z0", "X1", "Z1"),
                     help="the doorway in that wall; its wall faces inside are removed")
     ap.add_argument("--container", default="city19",
                     help="an existing unit whose level file is emptied and reused as the container")
@@ -223,9 +296,27 @@ def main(argv=None):
     ap.add_argument("--height", type=int, default=3000)
     args = ap.parse_args(argv)
 
+    if args.connect and (args.wall_y is None or args.door is None):
+        ap.error("--connect needs --wall-y and --door")
+
     bf = disc.BigFile(args.disc)
     units.check_new_name(bf, args.name)
     mods = args.install
+
+    if not args.connect:
+        out = standalone(args, bf, mods)
+        dst = units.unit_path(args.name, "drm", mods)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(out)
+        print("wrote", dst)
+        crm = bf.read_file(disc.level_path(args.container).replace(".drm", ".crm"), args.container)
+        with open(units.unit_path(args.name, "crm", mods), "wb") as f:
+            f.write(crm)
+        print("wrote", units.unit_path(args.name, "crm", mods), "(textures: %s's)" % args.container)
+        write_units_txt(mods, args.name, args.container)
+        vrambudget.check_files(args.disc, mods, [args.name])
+        return 0
 
     def read_unit(u):
         p = units.unit_path(u, "drm", mods)
@@ -326,15 +417,7 @@ def main(argv=None):
     with open(p, "wb") as f:
         f.write(cdata)
     print("wrote", p)
-    units_txt = os.path.join(mods, "units.txt")
-    lines = []
-    if os.path.exists(units_txt):
-        with open(units_txt) as f:
-            lines = [ln for ln in f if ln.split("=")[0].strip().lower() != args.name.lower()]
-    lines.append("%s = %s\n" % (args.name, args.container))
-    with open(units_txt, "w") as f:
-        f.writelines(lines)
-    print("wrote", units_txt)
+    write_units_txt(mods, args.name, args.container)
     vrambudget.check_files(args.disc, mods, [args.name, args.connect])
     return 0
 

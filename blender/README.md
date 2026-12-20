@@ -5,6 +5,22 @@ like `city9`), change it in Blender, and press **Install into the game**. The ne
 time the game loads that unit, it shows your version. Your changes go into the `mods`
 folder next to `rewraithed.exe`; the game disc is never changed.
 
+## Rewraithed Editor (no setup)
+
+Rewraithed Editor is this editor ready to run, with no Blender of your own: an unchanged
+portable Blender with the add-on already on, which opens with the **Rewraithed** tab
+showing. Unzip its download into the game's folder, so that `rewraithed-editor.exe`
+and its `editor` folder sit next to `rewraithed.exe`, then start
+`rewraithed-editor.exe` (or the launcher's **Open Rewraithed Editor**). It finds the
+game folder and its tools by itself; its Blender settings stay in
+`editor/blender/portable`, apart from any Blender you have installed.
+
+It is built by `tools/make_editor.ps1` in the rewraithed repository, from Blender's
+official zip, the add-on, the application template in `app_template/rewraithed` and
+`editor/leveldump`.
+
+To use your own Blender instead, set it up as below.
+
 ## Setting it up (once)
 
 1. Blender 4.2 or newer (tested with 5.3).
@@ -70,8 +86,33 @@ above the floor; that's where the game puts them, and they drop when they appear
 * Move vertices in Edit Mode (Tab) to reshape the ground and walls.
 * Add or delete geometry: extrude, delete faces, add new pieces. New faces copy their
   texture from the face next to them.
-* Change textures: give faces one of the `tex_...` materials and move their UVs. For
-  a new picture, use an ordinary material with an image texture (a PNG).
+* Change textures with the **Texture Brush** (*2. Textures*, or **Ctrl+T** in the
+  3D view): pick a texture in the
+  palette (every texture the unit's faces use, the most used first) or Ctrl+click a
+  face to take its texture, then click or drag over faces to paint it. Each face (with
+  the other half of its quad) gets the whole texture, laid flat on it, upright on
+  walls; **Angle** turns it clockwise, 0 to 360 degrees; **R** adds 90. Esc or right click stops; Ctrl+Z
+  undoes a whole painting session. Show the material realm to paint: the spectral
+  realm draws the same textures.
+* **All Textures** lists every texture of the game's units, by area. The game doesn't
+  name its textures, so each is named after its area and numbered, the most used
+  first (`under_001`); the list's filter finds a name or a unit that uses it. **Load the game's textures** cuts them out once (a few
+  seconds, into `editor-work/textures`). One from another unit is added to this
+  unit's video memory when you save, like a picture of your own; a unit has room for
+  a limited number of them.
+* Build with **Shapes** (*4. Shapes*), the way Quake-era editors build with brushes:
+  block, slab, ramp, stairs, corner, pillar, column, pyramid, spike, arch, doorway
+  and curve (a quarter pipe). Pick one, set its size in game units (100 = 1 m; each
+  shape starts at a sensible size) and its **Angle**, then **Place Shapes** and click
+  the ground, a wall or a ceiling: the shape is outlined under the mouse, stands on
+  floors, backs onto walls and hangs from ceilings; **R** turns it 90 degrees, Esc or
+  right click stops, Ctrl+Z undoes a whole placing session. It becomes part of the
+  terrain it was placed on, with the texture brush's texture (else the one of the face
+  it stands on) fitted to each face and that face's light. Save builds it in with
+  collision, like any new geometry; the spectral realm gets it after the reload.
+  **No bottom face** leaves out the side that sits on the ground.
+* By hand: give faces one of the `tex_...` materials and move their UVs. For a new
+  picture, use an ordinary material with an image texture (a PNG).
 * Paint vertex colours (Vertex Paint mode) for lighting.
 
 **Terrain, spectral realm** (`spectral` collection): move vertices and paint colours,
@@ -85,7 +126,7 @@ geometry and you can shape it.
 * **X** deletes it.
 * **Shift+D** copies it, with all its settings.
 
-**The object library** (*2. Objects*) lists every object type in the game (375 of
+**The object library** (*3. Objects*) lists every object type in the game (375 of
 them), with how many the game has. Pick a kind at the top (creatures, bosses,
 objects, effects, Raziel's start) or type part of a name in the search box at the
 bottom of the list. Hovering over a type says where the game uses it; clicking it
@@ -117,7 +158,7 @@ Rules that keep the level loading:
   floor.
 * Keep portals (the `portal...` objects, the doorways to other units) where they are.
 
-### 3. Into the game
+### 4. Into the game
 
 * **Install into the game** writes the unit, checks it, and reloads it in Blender.
   Problems show at the bottom of the window and in the **Rewraithed log** text
@@ -148,8 +189,9 @@ Rules that keep the level loading:
 
 ## What it can't do yet
 
-* Make a new unit or new doorways between units (the command-line tools `newunit.py`
-  and `units.py` can; see `../leveldump/README.md`).
+* Make new doorways between existing units (the command-line tool `units.py` can;
+  see `../leveldump/README.md`). **New** makes a new unit, on its own or behind a
+  doorway into an existing one.
 * Edit what enemies do (patrols, scripts). Enemies from the library keep their
   behaviour but have no patrol route.
 * Show objects with their textures (they're drawn in one colour each).
