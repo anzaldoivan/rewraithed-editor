@@ -332,7 +332,7 @@ def random_segments(level, tree_index, count, seed=7, spectral=False):
     faces = [f for lf in tr.leaves if lf.first_face is not None
              for f in range(lf.first_face, lf.first_face + lf.numFaces)]
     segs = []
-    for _ in range(count):
+    for _ in range(count if faces else 0):     # a tree emptied of faces: nothing to miss
         fc = t.faces[rng.choice(faces)]
         w = [rng.random() for _ in range(3)]
         s = sum(w)
@@ -415,7 +415,15 @@ def rebuild_level(data, leaf_max=LEAF_MAX, trees=None, membership=None):
             raise NotImplementedError("partial rebuilds are not supported yet")
         if tr.index not in built:
             off = len(blob)
-            headers[tr.index] = (off, off, off)
+            if tr.nodes or tr.leaves:
+                # a tree that lost all its faces: one leaf with none. Pointing
+                # it at the next tree's start would, for the last tree, point
+                # past the region, at bytes the game reads as a leaf of
+                # thousands of faces on every collision test.
+                blob += struct.pack("<hhhHIhh6h6hhhhH", 0, 0, 0, 0, 0, 0, 2, *([0] * 6), *([0] * 6), 0, 0, 0, 0)
+                headers[tr.index] = (off, off, off + 0x30)
+            else:
+                headers[tr.index] = (off, off, off)
             continue
         lo, nodes, leaves = built[tr.index]
         root_off = len(blob)
